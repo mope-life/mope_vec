@@ -507,10 +507,14 @@ namespace mope
                 }
 
                 auto partial_pivot =
-                    [&row_ops, &pivots](Col& a_i, std::size_t pivot_idx) {
+                    [this, &row_ops, &pivots](Col& a_i, std::size_t pivot_idx) {
                         for (std::size_t row = pivot_idx + 1; row < N; ++row) {
                             if (a_i[row] != 0) {
                                 row_ops.push_back(exchange(pivot_idx, row));
+                                // The preceding columns already store factors of L.
+                                for (std::size_t col = 0; col < pivot_idx; ++col) {
+                                    row_ops.back()((*this)[col]);
+                                }
                                 row_ops.back()(a_i);
                                 std::size_t tmp = pivots[row];
                                 pivots[row] = pivots[pivot_idx];
@@ -560,18 +564,20 @@ namespace mope
                 auto copy = *this;
                 auto pivots = copy.LUPdecompose();
 
-                for (std::size_t col = 0; col < N; ++col) {
+                // Row i of P has its 1 in column pivots[i]. Solve LU X = P
+                // one unit vector at a time and store each result in that column.
+                for (std::size_t pivot = 0; pivot < N; ++pivot) {
                     Col ycol{};
-                    ycol[pivots[col]] = 1;
-                    for (std::size_t row = pivots[col] + 1; row < N; ++row) {
+                    ycol[pivot] = 1;
+                    for (std::size_t row = pivot + 1; row < N; ++row) {
                         T sum = 0;
-                        for (std::size_t i = pivots[col]; i < row; ++i) {
+                        for (std::size_t i = pivot; i < row; ++i) {
                             sum += copy[i][row] * ycol[i];
                         }
                         ycol[row] = -sum;
                     }
 
-                    Col& xcol = (*this)[col];
+                    Col& xcol = (*this)[pivots[pivot]];
                     for (std::size_t row = N; row-- > 0;) {
                         T sum = 0;
                         for (std::size_t i = N - 1; i > row; --i) {

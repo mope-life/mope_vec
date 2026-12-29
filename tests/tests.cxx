@@ -301,11 +301,31 @@ TEST_CASE( "matrix operations work as expected", "[matrix operations]" )
         REQUIRE( A.transpose( ) == A_transpose );
     }
 
-    SECTION( "inverse is correct!" )
+    SECTION( "inverse allows for floating-point roundoff" )
     {
         constexpr mope::mat3f C{ 7, 8, 2, 8, 9, 2, 3, 4, 1 };
         constexpr mope::mat3f C_inverse{ 1, 0, -2, -2, 1, 2, 5, -4, -1 };
-        // I've got 99 problems and there are 99.0000000000000001 of them
-        // REQUIRE( C.inverse( ) == C_inverse );
+        const auto inverse = C.inverse( );
+        for ( std::size_t col = 0; col < 3; ++col ) {
+            for ( std::size_t row = 0; row < 3; ++row ) {
+                CAPTURE( col, row );
+                REQUIRE( std::abs( inverse[col][row] - C_inverse[col][row] ) < 1e-4f );
+            }
+        }
+    }
+
+    SECTION( "inverse handles two successive row exchanges" )
+    {
+        constexpr mope::mat3d cycle{ 0, 1, 0, 0, 0, 1, 1, 0, 0 };
+        REQUIRE( cycle.inverse( ) == cycle.transpose( ) );
+    }
+
+    SECTION( "a late row exchange also swaps earlier elimination factors" )
+    {
+        constexpr mope::mat3d C{ 1, 2, 3, 1, 2, 4, 0, 1, 2 };
+        auto inverse = C;
+        inverse.invert( );
+        REQUIRE( C * inverse == mope::mat3d::identity( ) );
+        REQUIRE( inverse * C == mope::mat3d::identity( ) );
     }
 }
